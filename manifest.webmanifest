@@ -1,0 +1,9 @@
+{
+  "name": "모빌리티 허브 (HCI 2조 프로토타입)",
+  "short_name": "모빌리티 허브",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

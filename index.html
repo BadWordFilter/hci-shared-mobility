@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="모빌리티 허브">
+  <title>모빌리티 허브 · HCI 2조 프로토타입</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="stage">
+    <div class="phone" id="phone">
+      <main id="app" class="app" aria-live="polite"></main>
+      <div id="toast" class="toast" role="status"></div>
+      <div id="push" class="push" role="alert"></div>
+      <div id="sheet-root"></div>
+    </div>
+    <aside class="stage-note">
+      <strong>HCI 2조 · 공용 모빌리티 허브 프로토타입</strong>
+      <p>휴대폰으로 이 주소를 열면 전체 화면으로 볼 수 있어요.<br>오른쪽 위 <b>⋯</b> 메뉴에서 시연 시나리오로 바로 이동할 수 있어요.</p>
+    </aside>
+  </div>
+  <script src="js/map.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
