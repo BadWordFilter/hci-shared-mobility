@@ -19,38 +19,47 @@
   ];
   const brandById = id => BRANDS.find(b => b.id === id) || BRANDS[1];
 
+  // 지도 좌표: OpenStreetMap 줌15 픽셀 기준(1단위 ≈ 3m), 순천향대·읍내리·신창역 주변 실제 위치
   // 지도 위 기기 위치
   const DEVICES = [
-    { b: 'gcoo', x: 150, y: 175 }, { b: 'kakao', x: 100, y: 230 }, { b: 'kakao', x: 240, y: 150 },
-    { b: 'dear', x: 190, y: 250 }, { b: 'beam', x: 60, y: 110 }, { b: 'swing', x: 300, y: 190 },
-    { b: 'alpaca', x: 250, y: 60 }, { b: 'tashu', x: 330, y: 300 }, { b: 'dart', x: 120, y: 320 },
-    { b: 'tasilla', x: 365, y: 110 }, { b: 'gcoo', x: 210, y: 300 }, { b: 'swing', x: 30, y: 200 },
+    { b: 'gcoo', x: 205, y: 130 }, { b: 'kakao', x: 150, y: 90 }, { b: 'kakao', x: 270, y: 115 },
+    { b: 'dear', x: 230, y: 200 }, { b: 'beam', x: 100, y: 110 }, { b: 'swing', x: 290, y: 250 },
+    { b: 'alpaca', x: 220, y: 40 }, { b: 'tashu', x: 410, y: 280 }, { b: 'dart', x: 270, y: 255 },
+    { b: 'tasilla', x: 370, y: 140 }, { b: 'gcoo', x: 320, y: 200 }, { b: 'swing', x: 80, y: 150 },
   ];
 
   // 목적지 후보. restricted = 반납 불가 구역
   const PLACES = {
     apt: {
-      id: 'apt', name: '주공11단지아파트 1124동', addr: '단지 내 보행로', x: 275, y: 248,
+      id: 'apt', name: '읍내리 아파트 단지', addr: '단지 내 보행로', x: 340, y: 232,
       restricted: { reason: '통행 방해', detail: '통행로를 막는 구역이라 추가 요금을 내도 반납할 수 없어요.', r: 30 },
-      parking: { name: '1124동 앞 주차존', x: 292, y: 300, walk: '도보 1분 · 30m' },
+      parking: { name: '단지 입구 주차존', x: 345, y: 282, walk: '도보 1분 · 60m' },
     },
     campus: {
-      id: 'campus', name: '순천향대학교 공학관', addr: '캠퍼스 안', x: 45, y: 135,
-      restricted: { reason: '캠퍼스 내 반납 금지', detail: '캠퍼스 안은 전체가 반납 금지 구역이에요. 정문 주차존에 반납해 주세요.', r: 38 },
-      parking: { name: '정문 주차존', x: 45, y: 232, walk: '도보 3분 · 120m' },
+      id: 'campus', name: '순천향대학교 공학관', addr: '캠퍼스 안', x: 130, y: 230,
+      restricted: { reason: '캠퍼스 내 반납 금지', detail: '캠퍼스 안은 전체가 반납 금지 구역이에요. 정문 주차존에 반납해 주세요.', r: 100 },
+      parking: { name: '정문 주차존', x: 26, y: 266, walk: '도보 5분 · 350m' },
     },
     mall: {
-      id: 'mall', name: '상가 앞', addr: '상가 1층 출입구', x: 155, y: 240,
-      parking: { name: '상가 앞 주차존', x: 155, y: 240, walk: '바로 앞' },
+      id: 'mall', name: '순천향대 삼거리 상가', addr: '상가 1층 출입구', x: 140, y: 92,
+      parking: { name: '삼거리 상가 앞 주차존', x: 140, y: 92, walk: '바로 앞' },
     },
     station: {
-      id: 'station', name: '역 2번 출구', addr: '역 광장', x: 368, y: 245,
-      parking: { name: '역 2번 출구 주차존', x: 368, y: 245, walk: '바로 앞' },
+      id: 'station', name: '신창(순천향대)역', addr: '역 광장', x: 570, y: 257,
+      parking: { name: '신창역 광장 주차존', x: 570, y: 257, walk: '바로 앞' },
     },
   };
   const PARKING_ON_MAP = [PLACES.mall.parking, PLACES.apt.parking, PLACES.station.parking, PLACES.campus.parking];
-  const START = { x: 120, y: 205 };
-  const ME_HOME = { x: 120, y: 195 };
+  const START = { x: 215, y: 125 };
+  const ME_HOME = { x: 215, y: 120 };
+  // 점들이 다 보이도록 지도 범위를 잡는다(가로:세로 = w:h, 최소 가로 minW)
+  function fitView(pts, minW, ratio, pad) {
+    pad = pad || 50;
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    let x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+    let w = Math.max(minW, x1 - x0, (y1 - y0) / ratio), h = w * ratio;
+    return [(x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h];
+  }
 
   const SITUATIONS = ['통행 방해', '쓰러져 있음', '좁은 길 막음', '횡단보도 근처', '어두운 곳'];
   const URGENT = ['통행 방해', '좁은 길 막음', '횡단보도 근처'];
@@ -257,7 +266,7 @@
     const end = Date.now() - 1000 * 60 * 40;
     const r = {
       id: nextId(), brand: 'kakao', device: 'KB-3318', start: end - 1000 * 60 * 12, end,
-      from: '예술인아파트', to: PLACES.apt.parking.name, ms: 1000 * 60 * 12, km: 2.1, fare: rideFare(1000 * 60 * 12),
+      from: '읍내리', to: PLACES.apt.parking.name, ms: 1000 * 60 * 12, km: 2.1, fare: rideFare(1000 * 60 * 12),
       photo: 'ok', inZone: true, points: REWARD_PARK,
     };
     S.rides.unshift(r); return r;
@@ -283,7 +292,7 @@
       .map(d => ({ x: d.x, y: d.y, type: brandById(d.b).type, color: brandById(d.b).color, action: 'go', arg: '/scan/rent/' + d.b }));
     const dp = destPoint();
     const restricted = [PLACES.apt, PLACES.campus].map(p => ({ x: p.x, y: p.y, r: p.restricted.r }));
-    const map = window.renderMap({ view: [0, 30, 400, 340], pins, parking: PARKING_ON_MAP, restricted, me: ME_HOME, dest: dp ? { x: dp.x, y: dp.y, color: dp.ok ? '#18a058' : '#e5484d' } : null });
+    const map = window.renderMap({ view: [20, -40, 400, 340], pins, parking: PARKING_ON_MAP, restricted, me: ME_HOME, dest: dp ? { x: dp.x, y: dp.y, color: dp.ok ? '#18a058' : '#e5484d' } : null });
     const al = openAlert();
     const destLabel = S.dest ? `<span style="color:var(--ink);font-weight:600">${esc(dp.name)}</span>` : '어디로 가세요? 목적지 설정';
     const rideBanner = S.ride ? `<button class="notice blue" data-action="go" data-arg="/ride" style="width:100%;text-align:left;margin-bottom:8px"><span class="ico">▶</span><span style="flex:1"><span class="title">${esc(brandById(S.ride.brand).name)} 이용 중</span><br><span class="small">주행 화면으로 돌아가기</span></span>${I.chev}</button>` : '';
@@ -299,9 +308,11 @@
         </div>
         <div class="map">${map}</div>
         <div class="sheet">
-          <div class="grabber"></div>
+          <div class="sheet-grip" aria-label="목록 펼치기·접기">
+            <div class="grabber"></div>
+            <div class="sheet-head"><h2>이용 가능한 모빌리티 (${list.length}개)</h2><span class="muted small">내 주변 브랜드</span><button class="sheet-close" data-action="sheet-close">지도 보기</button></div>
+          </div>
           ${rideBanner}
-          <div class="sheet-head"><h2>이용 가능한 모빌리티 (${list.length}개)</h2><span class="muted small">내 주변 브랜드</span></div>
           <div class="brand-list">
             ${list.map(b => `<div class="brand">${logo(b)}
               <div class="brand-name">${b.name}${b.en ? ` (${b.en})` : ''}<small>${b.dist}m · ${b.count}대</small></div>
@@ -312,8 +323,53 @@
           <button class="link-btn" data-action="go" data-arg="/scan/report">방치된 기기를 봤나요? QR 찍고 제보하기</button>
         </div>
       </div>`,
+      after: homeSheet,
     };
   };
+
+  /* 홈 시트 드래그: 손잡이를 위로 끌면 목록이 전체 화면, 아래로 끌면 다시 지도 */
+  let sheetSet = null;
+  function homeSheet() {
+    const homeEl = $('.home'), sheet = $('.sheet'), grip = $('.sheet-grip');
+    if (!homeEl || !sheet || !grip) return;
+    tmp.map = tmp.map || {};
+    window.enableMapPan($('.home .map'), tmp.map);
+    const low = sheet.offsetHeight, full = homeEl.clientHeight;
+    const set = (open, anim) => {
+      tmp.sheetOpen = open;
+      sheet.classList.add('sized'); sheet.classList.toggle('anim', !!anim);
+      sheet.style.height = (open ? full : low) + 'px';
+      sheet.classList.toggle('open', open); homeEl.classList.toggle('sheet-open', open);
+    };
+    sheetSet = set;
+    if (tmp.sheetOpen) set(true, false);
+    let y0 = null, h0 = 0, moved = false, t0 = 0;
+    grip.addEventListener('pointerdown', e => {
+      if (e.target.closest('[data-action]')) return;
+      y0 = e.clientY; h0 = sheet.offsetHeight; moved = false; t0 = Date.now();
+      grip.setPointerCapture(e.pointerId);
+      sheet.classList.add('sized'); sheet.classList.remove('anim');
+    });
+    grip.addEventListener('pointermove', e => {
+      if (y0 === null) return;
+      const dy = e.clientY - y0; if (Math.abs(dy) > 4) moved = true;
+      const h = Math.max(low, Math.min(full, h0 - dy));
+      sheet.style.height = h + 'px';
+      const r = (h - low) / (full - low);
+      sheet.classList.toggle('open', r > .85); homeEl.classList.toggle('sheet-open', r > .35);
+    });
+    const end = e => {
+      if (y0 === null) return;
+      const dy = e.clientY - y0, fast = Math.abs(dy) / Math.max(1, Date.now() - t0) > .5;
+      y0 = null;
+      if (!moved) return set(!tmp.sheetOpen, true);
+      const h = sheet.offsetHeight;
+      set(fast ? dy < 0 : h > (low + full) / 2, true);
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    cleanup.push(() => { if (location.hash.slice(1) !== '/' && location.hash !== '') { tmp.sheetOpen = false; tmp.map = null; } });
+  }
 
   /* ---------- 목적지 설정 ---------- */
   SCREENS.dest = function () {
@@ -335,7 +391,8 @@
   SCREENS['dest-result'] = function (id) {
     const p = PLACES[id] || PLACES.apt;
     const changed = S.dest && S.dest.id === p.id && S.dest.changed;
-    const opts = { view: [p.x - 105, p.y - 95, 210, 210], parking: [Object.assign({}, p.parking, { label: p.restricted ? `+${REWARD_PARK}P` : '', highlight: changed })], me: null };
+    const r = p.restricted ? p.restricted.r : 40;
+    const opts = { view: fitView([[p.x - r, p.y - r - 45], [p.x + r, p.y + r], [p.parking.x - 40, p.parking.y + 20], [p.parking.x + 40, p.parking.y]], 210, 1, 15), parking: [Object.assign({}, p.parking, { label: p.restricted ? `+${REWARD_PARK}P` : '', highlight: changed })], me: null };
     if (p.restricted) {
       opts.restricted = [{ x: p.x, y: p.y, r: p.restricted.r, flag: !changed }];
       opts.walk = [[p.x, p.y], [p.parking.x, p.parking.y - 14]];
@@ -429,7 +486,7 @@
           const f = Math.min(1, el / 40000);
           const pos = along(path, f);
           const m = $('#ride-map'); if (!m) return;
-          m.innerHTML = window.renderMap({ view: [0, 40, 400, 320], route: path, parking: PARKING_ON_MAP, restricted: dp && !dp.ok ? [{ x: dp.x, y: dp.y, r: dp.p.restricted.r }] : [], dest: dp ? { x: dp.x, y: dp.y, color: dp.ok ? '#18a058' : '#e5484d' } : null, me: pos });
+          m.innerHTML = window.renderMap({ view: fitView(path.concat(PARKING_ON_MAP.filter(z => Math.abs(z.x - path[path.length - 1][0]) < 120).map(z => [z.x, z.y])), 400, 0.8), route: path, parking: PARKING_ON_MAP, restricted: dp && !dp.ok ? [{ x: dp.x, y: dp.y, r: dp.p.restricted.r }] : [], dest: dp ? { x: dp.x, y: dp.y, color: dp.ok ? '#18a058' : '#e5484d' } : null, me: pos });
           $('#r-time').textContent = mmss(el);
           $('#r-km').textContent = rideKm(el).toFixed(1) + 'km';
           $('#r-fare').textContent = rideFare(el).toLocaleString('ko-KR');
@@ -449,7 +506,7 @@
       const p = dp.p;
       return {
         html: `${topbar('이용 종료')}
-          <div class="map" style="height:38%;flex:none">${window.renderMap({ view: [p.x - 100, p.y - 90, 200, 200], restricted: [{ x: p.x, y: p.y, r: p.restricted.r, flag: true }], parking: [Object.assign({}, p.parking, { label: '+' + REWARD_PARK + 'P', highlight: true })], walk: [[p.x, p.y], [p.parking.x, p.parking.y - 14]], me: { x: p.x, y: p.y } })}</div>
+          <div class="map" style="height:38%;flex:none">${window.renderMap({ view: fitView([[p.x - p.restricted.r, p.y - p.restricted.r - 30], [p.x + p.restricted.r, p.y + p.restricted.r], [p.parking.x, p.parking.y]], 200, 1, 20), restricted: [{ x: p.x, y: p.y, r: p.restricted.r, flag: true }], parking: [Object.assign({}, p.parking, { label: '+' + REWARD_PARK + 'P', highlight: true })], walk: [[p.x, p.y], [p.parking.x, p.parking.y - 14]], me: { x: p.x, y: p.y } })}</div>
           <div class="body">
             <h2 style="margin:0 0 10px;font-size:20px">여기는 반납할 수 없어요</h2>
             <div class="notice red"><span class="ico">!</span><div><div class="title">반납 불가 구역 (${p.restricted.reason})</div>${p.restricted.detail}</div></div>
@@ -832,6 +889,7 @@
     go: arg => go(arg),
     'push-go': arg => { $('#push').classList.remove('show'); go(arg); },
     'modal-close': closeModal,
+    'sheet-close': () => { if (sheetSet) sheetSet(false, true); },
     vehicle: arg => { S.vehicle = arg; save(); rerender(); },
     menu: () => modal(`<h3>메뉴</h3>
       <button class="list-row" data-action="go" data-arg="/history"><span class="ico-circle">${I.list}</span><span class="grow"><div class="t">이용 기록 · 주차 결과</div><div class="s">내 포인트 ${pts(S.points)}</div></span>${I.chev}</button>

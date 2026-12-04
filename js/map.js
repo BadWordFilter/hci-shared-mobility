@@ -1,47 +1,59 @@
 /* 가짜 지도(SVG). 실제 지도 API 없이 기획서 시안처럼 보이게 그린다. */
 (function () {
-  const ROAD_X = [95, 215, 335];
-  const ROAD_Y = [85, 205, 325];
 
   const SCOOTER = '<path d="M-6 4 a2.2 2.2 0 1 0 0.01 0 M6 4 a2.2 2.2 0 1 0 0.01 0 M-6 4 H4 L1 -6 H-2 M1 -6 H3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
   const BIKE = '<path d="M-5.5 3 a3.2 3.2 0 1 0 0.01 0 M5.5 3 a3.2 3.2 0 1 0 0.01 0 M-5.5 3 L-1.5 -4 H3 L5.5 3 M-1.5 -4 L0.5 3 L3 -4 M-3 -5.5 H0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
 
+  // 실제 지도: OpenStreetMap 타일(줌15)을 이어 붙인 이미지. 1단위 = 지도 1픽셀
+  // 범위 x -300~900, y -250~750 (순천향대 · 읍내리 · 신창역)
+  const MX0 = -300, MY0 = -250, MW = 1200, MH = 1000;
+
   function base() {
-    let s = '';
-    s += '<rect width="400" height="400" fill="#eef0e8"/>';
-    // 공원
-    s += '<path d="M240 0 H400 V150 C360 170 300 160 260 120 C240 90 230 40 240 0Z" fill="#d7e8cf"/>';
-    s += '<text x="330" y="60" font-size="11" fill="#5d8a4e" text-anchor="middle" font-weight="600">근린공원</text>';
-    // 하천
-    s += '<path d="M-10 300 C60 290 90 360 160 370 C220 378 260 410 300 420 L-10 420Z" fill="#cfe1f3"/>';
-    s += '<path d="M-10 300 C60 290 90 360 160 370 C220 378 260 410 300 420" fill="none" stroke="#b5d0ec" stroke-width="3"/>';
-    // 블록
-    const xs = [[0, 95], [95, 215], [215, 335], [335, 400]];
-    const ys = [[0, 85], [85, 205], [205, 325], [325, 400]];
-    xs.forEach(([x1, x2], i) => ys.forEach(([y1, y2], j) => {
-      if ((i >= 2 && j === 0) || (i === 3 && j === 1)) return; // 공원 자리
-      if (i <= 1 && j === 3) return; // 하천 자리
-      const pad = 14;
-      const w = x2 - x1 - pad * 2, h = y2 - y1 - pad * 2;
-      if (w < 20 || h < 20) return;
-      s += `<rect x="${x1 + pad}" y="${y1 + pad}" width="${w}" height="${h}" rx="6" fill="#dcdfe6"/>`;
-      if (w > 60 && h > 60) {
-        s += `<rect x="${x1 + pad + 8}" y="${y1 + pad + 8}" width="${(w - 24) / 2}" height="${(h - 24) / 2}" rx="3" fill="#cfd3dc"/>`;
-        s += `<rect x="${x1 + pad + 16 + (w - 24) / 2}" y="${y1 + pad + 8 + (h - 24) / 2 + 8}" width="${(w - 24) / 2}" height="${(h - 24) / 2 - 8}" rx="3" fill="#cfd3dc"/>`;
-      }
-    }));
-    // 도로
-    ROAD_X.forEach(x => { s += `<line x1="${x}" y1="-10" x2="${x}" y2="410" stroke="#fff" stroke-width="13"/>`; });
-    ROAD_Y.forEach(y => { s += `<line x1="-10" y1="${y}" x2="410" y2="${y}" stroke="#fff" stroke-width="13"/>`; });
-    s += '<line x1="-10" y1="205" x2="410" y2="205" stroke="#f6d98b" stroke-width="2" stroke-dasharray="0"/>';
-    // 지명
-    s += '<text x="155" y="148" font-size="10" fill="#7d8494" text-anchor="middle">예술인아파트</text>';
-    s += '<text x="275" y="268" font-size="10" fill="#7d8494" text-anchor="middle">주공11단지</text>';
-    s += '<text x="155" y="268" font-size="10" fill="#7d8494" text-anchor="middle">상가</text>';
-    s += '<text x="45" y="148" font-size="10" fill="#7d8494" text-anchor="middle">초등학교</text>';
-    s += '<text x="368" y="268" font-size="10" fill="#7d8494" text-anchor="middle">역</text>';
-    return s;
+    return `<image href="img/map-sch.jpg" x="${MX0}" y="${MY0}" width="${MW}" height="${MH}" preserveAspectRatio="none"/>`;
   }
+
+  /* 지도 끌어서 이동 + 휠/두 손가락 확대. 끌었을 때는 핀 클릭을 막는다. */
+  window.enableMapPan = function (box, store) {
+    const svg = box && box.querySelector('svg');
+    if (!svg) return;
+    let v = (store.view || svg.getAttribute('viewBox').split(' ').map(Number)).slice();
+    const apply = () => {
+      v[2] = Math.max(180, Math.min(760, v[2])); v[3] = v[2] * (store.ratio || (v[3] / v[2]));
+      v[0] = Math.max(MX0, Math.min(MX0 + MW - v[2], v[0])); v[1] = Math.max(MY0, Math.min(MY0 + MH - v[3], v[1]));
+      svg.setAttribute('viewBox', v.join(' ')); store.view = v.slice();
+    };
+    store.ratio = store.ratio || v[3] / v[2];
+    apply();
+    const k = () => Math.max(box.clientWidth / v[2], box.clientHeight / v[3]);
+    const pts = new Map(); let dragged = false, last = null, dist0 = 0, w0 = 0;
+    const center = () => { const a = [...pts.values()]; return { x: a.reduce((s, p) => s + p.x, 0) / a.length, y: a.reduce((s, p) => s + p.y, 0) / a.length }; };
+    const zoomAt = (cx, cy, newW) => {
+      const r = box.getBoundingClientRect(), kk = k();
+      const ux = v[0] + (cx - r.left - (box.clientWidth - v[2] * kk) / 2) / kk;
+      const uy = v[1] + (cy - r.top - (box.clientHeight - v[3] * kk) / 2) / kk;
+      const f = Math.max(180, Math.min(760, newW)) / v[2];
+      v = [ux - (ux - v[0]) * f, uy - (uy - v[1]) * f, v[2] * f, v[3] * f]; apply();
+    };
+    box.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) dragged = false;
+      last = center();
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; dist0 = Math.hypot(a.x - b.x, a.y - b.y); w0 = v[2]; }
+    });
+    box.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const c = center(), dx = c.x - last.x, dy = c.y - last.y;
+      if (!dragged && Math.hypot(dx, dy) < 5 && pts.size === 1) return;
+      if (!dragged) { dragged = true; try { box.setPointerCapture(e.pointerId); } catch (_) {} }
+      const kk = k(); v[0] -= dx / kk; v[1] -= dy / kk; apply(); last = c;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (dist0) zoomAt(c.x, c.y, w0 * dist0 / d); }
+    });
+    const up = e => { pts.delete(e.pointerId); if (pts.size) last = center(); };
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    box.addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
+    box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, v[2] * (e.deltaY > 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
+  };
 
   function pin(p) {
     const icon = p.type === 'bike' ? BIKE : SCOOTER;

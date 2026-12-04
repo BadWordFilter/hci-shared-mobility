@@ -164,10 +164,13 @@ img { max-width: 100%; display: block; }
 .map { position: relative; overflow: hidden; background: #eef0e8; }
 .map svg { display: block; width: 100%; height: 100%; }
 .map .pin { cursor: pointer; }
+.map::after { content: "© OpenStreetMap"; position: absolute; left: 6px; bottom: 4px; font-size: 9px; color: #555; background: rgba(255,255,255,.7); padding: 0 4px; border-radius: 3px; pointer-events: none; }
+.home .map::after { bottom: 28px; }
 
 /* ---------- home ---------- */
 .home { position: absolute; inset: 0; display: flex; flex-direction: column; }
-.home .map { flex: 1; }
+.home .map { flex: 1; min-height: 0; touch-action: none; cursor: grab; }
+.home .map:active { cursor: grabbing; }
 .home-top {
   position: absolute; left: 12px; right: 12px; top: calc(var(--safe-top) + 12px);
   display: flex; gap: 8px; z-index: 5;
@@ -213,6 +216,18 @@ img { max-width: 100%; display: block; }
   display: flex; flex-direction: column;
 }
 .grabber { width: 40px; height: 5px; border-radius: 3px; background: #d6d9df; margin: 4px auto 10px; }
+/* 홈 시트: 끌어 올려 목록 전체 보기 */
+.sheet-grip { touch-action: none; cursor: grab; margin: -8px -16px 0; padding: 8px 16px 0; user-select: none; }
+.sheet-grip:active { cursor: grabbing; }
+.sheet-grip .grabber { width: 48px; }
+.sheet.sized { max-height: none; flex: none; }
+.sheet.anim { transition: height .28s cubic-bezier(.2,.8,.2,1), border-radius .2s, padding-top .2s; }
+.sheet .brand-list { flex: 1; min-height: 0; }
+.sheet.open { border-radius: 0; padding-top: calc(var(--safe-top) + 8px); box-shadow: none; }
+.home-top, .chips-float { transition: opacity .2s; }
+.home.sheet-open .home-top, .home.sheet-open .chips-float { opacity: 0; pointer-events: none; }
+.sheet-close { display: none; margin-left: auto; align-self: center; font-size: 13px; font-weight: 600; color: var(--blue); padding: 4px 2px; }
+.sheet.open .sheet-close { display: inline-flex; }
 .sheet-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .sheet-head h2 { margin: 0; font-size: 18px; }
 .brand-list { overflow-y: auto; margin: 0 -16px; padding: 0 16px; }
