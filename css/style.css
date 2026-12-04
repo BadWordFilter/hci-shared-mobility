@@ -220,7 +220,8 @@ img { max-width: 100%; display: block; }
 .sheet-grip { touch-action: none; cursor: grab; margin: -8px -16px 0; padding: 8px 16px 0; user-select: none; }
 .sheet-grip:active { cursor: grabbing; }
 .sheet-grip .grabber { width: 48px; }
-.sheet.sized { max-height: none; flex: none; }
+.sheet.sized { max-height: none; flex: none; overflow: hidden; }
+.sheet.mini > :not(.sheet-grip) { visibility: hidden; }
 .sheet.anim { transition: height .28s cubic-bezier(.2,.8,.2,1), border-radius .2s, padding-top .2s; }
 .sheet .brand-list { flex: 1; min-height: 0; }
 .sheet.open { border-radius: 0; padding-top: calc(var(--safe-top) + 8px); box-shadow: none; }

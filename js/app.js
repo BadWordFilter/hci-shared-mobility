@@ -334,15 +334,20 @@
     if (!homeEl || !sheet || !grip) return;
     tmp.map = tmp.map || {};
     window.enableMapPan($('.home .map'), tmp.map);
-    const low = sheet.offsetHeight, full = homeEl.clientHeight;
-    const set = (open, anim) => {
-      tmp.sheetOpen = open;
+    // 세 단계: mini(지도 크게) · mid(기본) · full(목록 전체)
+    const mid = sheet.offsetHeight, full = homeEl.clientHeight;
+    const mini = grip.offsetTop + grip.offsetHeight + 8;
+    const H = { mini, mid, full };
+    const set = (st, anim) => {
+      if (st === true) st = 'full'; else if (st === false) st = 'mid';
+      tmp.sheetState = st;
       sheet.classList.add('sized'); sheet.classList.toggle('anim', !!anim);
-      sheet.style.height = (open ? full : low) + 'px';
-      sheet.classList.toggle('open', open); homeEl.classList.toggle('sheet-open', open);
+      sheet.style.height = H[st] + 'px';
+      sheet.classList.toggle('open', st === 'full'); homeEl.classList.toggle('sheet-open', st === 'full');
+      sheet.classList.toggle('mini', st === 'mini');
     };
     sheetSet = set;
-    if (tmp.sheetOpen) set(true, false);
+    if (tmp.sheetState && tmp.sheetState !== 'mid') set(tmp.sheetState, false);
     let y0 = null, h0 = 0, moved = false, t0 = 0;
     grip.addEventListener('pointerdown', e => {
       if (e.target.closest('[data-action]')) return;
@@ -353,22 +358,30 @@
     grip.addEventListener('pointermove', e => {
       if (y0 === null) return;
       const dy = e.clientY - y0; if (Math.abs(dy) > 4) moved = true;
-      const h = Math.max(low, Math.min(full, h0 - dy));
+      const h = Math.max(mini, Math.min(full, h0 - dy));
       sheet.style.height = h + 'px';
-      const r = (h - low) / (full - low);
+      const r = (h - mid) / (full - mid);
       sheet.classList.toggle('open', r > .85); homeEl.classList.toggle('sheet-open', r > .35);
     });
+    const order = ['mini', 'mid', 'full'];
     const end = e => {
       if (y0 === null) return;
       const dy = e.clientY - y0, fast = Math.abs(dy) / Math.max(1, Date.now() - t0) > .5;
       y0 = null;
-      if (!moved) return set(!tmp.sheetOpen, true);
+      const cur = tmp.sheetState || 'mid';
+      if (!moved) return set(cur === 'full' ? 'mid' : cur === 'mini' ? 'mid' : 'full', true);
       const h = sheet.offsetHeight;
-      set(fast ? dy < 0 : h > (low + full) / 2, true);
+      let st;
+      if (fast) { const i = order.indexOf(cur) + (dy < 0 ? 1 : -1); st = order[Math.max(0, Math.min(2, i))]; }
+      else {
+        st = order.reduce((a, k) => Math.abs(H[k] - h) < Math.abs(H[a] - h) ? k : a, 'mid');
+        if (st === cur && Math.abs(dy) > 60) st = order[Math.max(0, Math.min(2, order.indexOf(cur) + (dy < 0 ? 1 : -1)))];
+      }
+      set(st, true);
     };
     grip.addEventListener('pointerup', end);
     grip.addEventListener('pointercancel', end);
-    cleanup.push(() => { if (location.hash.slice(1) !== '/' && location.hash !== '') { tmp.sheetOpen = false; tmp.map = null; } });
+    cleanup.push(() => { if (location.hash.slice(1) !== '/' && location.hash !== '') { tmp.sheetState = 'mid'; tmp.map = null; } });
   }
 
   /* ---------- 목적지 설정 ---------- */
@@ -889,7 +902,7 @@
     go: arg => go(arg),
     'push-go': arg => { $('#push').classList.remove('show'); go(arg); },
     'modal-close': closeModal,
-    'sheet-close': () => { if (sheetSet) sheetSet(false, true); },
+    'sheet-close': () => { if (sheetSet) sheetSet('mid', true); },
     vehicle: arg => { S.vehicle = arg; save(); rerender(); },
     menu: () => modal(`<h3>메뉴</h3>
       <button class="list-row" data-action="go" data-arg="/history"><span class="ico-circle">${I.list}</span><span class="grow"><div class="t">이용 기록 · 주차 결과</div><div class="s">내 포인트 ${pts(S.points)}</div></span>${I.chev}</button>

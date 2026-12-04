@@ -16,29 +16,35 @@
   window.enableMapPan = function (box, store) {
     const svg = box && box.querySelector('svg');
     if (!svg) return;
-    let v = (store.view || svg.getAttribute('viewBox').split(' ').map(Number)).slice();
+    // 중심(cx, cy)과 배율 s(화면 1px당 지도 단위)로 관리 → 지도 칸 크기가 바뀌어도 축척 유지
+    const size = () => [box.clientWidth || 1, box.clientHeight || 1];
+    if (!store.s) {
+      const v = svg.getAttribute('viewBox').split(' ').map(Number), [w, h] = size();
+      store.s = Math.min(v[2] / w, v[3] / h); store.cx = v[0] + v[2] / 2; store.cy = v[1] + v[3] / 2;
+    }
     const apply = () => {
-      v[2] = Math.max(180, Math.min(760, v[2])); v[3] = v[2] * (store.ratio || (v[3] / v[2]));
-      v[0] = Math.max(MX0, Math.min(MX0 + MW - v[2], v[0])); v[1] = Math.max(MY0, Math.min(MY0 + MH - v[3], v[1]));
-      svg.setAttribute('viewBox', v.join(' ')); store.view = v.slice();
+      const [w, h] = size();
+      store.s = Math.max(0.4, Math.min(2, store.s));
+      const vw = w * store.s, vh = h * store.s;
+      store.cx = Math.max(MX0 + vw / 2, Math.min(MX0 + MW - vw / 2, store.cx));
+      store.cy = Math.max(MY0 + vh / 2, Math.min(MY0 + MH - vh / 2, store.cy));
+      svg.setAttribute('viewBox', [store.cx - vw / 2, store.cy - vh / 2, vw, vh].join(' '));
     };
-    store.ratio = store.ratio || v[3] / v[2];
     apply();
-    const k = () => Math.max(box.clientWidth / v[2], box.clientHeight / v[3]);
-    const pts = new Map(); let dragged = false, last = null, dist0 = 0, w0 = 0;
-    const center = () => { const a = [...pts.values()]; return { x: a.reduce((s, p) => s + p.x, 0) / a.length, y: a.reduce((s, p) => s + p.y, 0) / a.length }; };
-    const zoomAt = (cx, cy, newW) => {
-      const r = box.getBoundingClientRect(), kk = k();
-      const ux = v[0] + (cx - r.left - (box.clientWidth - v[2] * kk) / 2) / kk;
-      const uy = v[1] + (cy - r.top - (box.clientHeight - v[3] * kk) / 2) / kk;
-      const f = Math.max(180, Math.min(760, newW)) / v[2];
-      v = [ux - (ux - v[0]) * f, uy - (uy - v[1]) * f, v[2] * f, v[3] * f]; apply();
+    if (window.ResizeObserver) { const ro = new ResizeObserver(apply); ro.observe(box); }
+    const pts = new Map(); let dragged = false, last = null, dist0 = 0, s0 = 0;
+    const center = () => { const a = [...pts.values()]; return { x: a.reduce((t, p) => t + p.x, 0) / a.length, y: a.reduce((t, p) => t + p.y, 0) / a.length }; };
+    const zoomAt = (px, py, ns) => {
+      const r = box.getBoundingClientRect(), ox = px - r.left - r.width / 2, oy = py - r.top - r.height / 2;
+      const ux = store.cx + ox * store.s, uy = store.cy + oy * store.s;
+      store.s = Math.max(0.4, Math.min(2, ns));
+      store.cx = ux - ox * store.s; store.cy = uy - oy * store.s; apply();
     };
     box.addEventListener('pointerdown', e => {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) dragged = false;
       last = center();
-      if (pts.size === 2) { const [a, b] = [...pts.values()]; dist0 = Math.hypot(a.x - b.x, a.y - b.y); w0 = v[2]; }
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; dist0 = Math.hypot(a.x - b.x, a.y - b.y); s0 = store.s; }
     });
     box.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return;
@@ -46,14 +52,15 @@
       const c = center(), dx = c.x - last.x, dy = c.y - last.y;
       if (!dragged && Math.hypot(dx, dy) < 5 && pts.size === 1) return;
       if (!dragged) { dragged = true; try { box.setPointerCapture(e.pointerId); } catch (_) {} }
-      const kk = k(); v[0] -= dx / kk; v[1] -= dy / kk; apply(); last = c;
-      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (dist0) zoomAt(c.x, c.y, w0 * dist0 / d); }
+      store.cx -= dx * store.s; store.cy -= dy * store.s; apply(); last = c;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (dist0 && d) zoomAt(c.x, c.y, s0 * dist0 / d); }
     });
     const up = e => { pts.delete(e.pointerId); if (pts.size) last = center(); };
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
     box.addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
-    box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, v[2] * (e.deltaY > 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
+    box.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, store.s * (e.deltaY > 0 ? 1.12 : 1 / 1.12)); }, { passive: false });
   };
+
 
   function pin(p) {
     const icon = p.type === 'bike' ? BIKE : SCOOTER;
