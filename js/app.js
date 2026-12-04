@@ -64,7 +64,7 @@
   const SITUATIONS = ['통행 방해', '쓰러져 있음', '좁은 길 막음', '횡단보도 근처', '어두운 곳'];
   const URGENT = ['통행 방해', '좁은 길 막음', '횡단보도 근처'];
   const APPEAL_REASONS = ['반납 후 다른 사람이 옮겼어요', '바람 등으로 쓰러졌어요', '제가 놓은 위치가 아니에요'];
-  const REPORT_DEVICE = { brand: 'kakao', id: 'KB-3318', place: '주공11단지아파트 1124동 앞 인도' };
+  const REPORT_DEVICE = { brand: 'kakao', id: 'KB-3318', place: '읍내리 아파트 단지 앞 인도' };
   // 처리 현황 시연용 단계 전환 시점(ms)
   const STAGE_AT = [0, 3000, 8000, 14000];
   const ALERT_MS = 10 * 60 * 1000;
@@ -948,7 +948,7 @@
       const ms = Date.now() - S.ride.start;
       const r = {
         id: nextId(), brand: S.ride.brand, device: S.ride.device, start: S.ride.start, end: Date.now(),
-        from: '예술인아파트', to: zone, ms, km: rideKm(ms), fare: rideFare(ms), photo: tmp.returnPhoto, inZone: true, points: REWARD_PARK,
+        from: '읍내리', to: zone, ms, km: rideKm(ms), fare: rideFare(ms), photo: tmp.returnPhoto, inZone: true, points: REWARD_PARK,
       };
       S.rides.unshift(r); S.points += REWARD_PARK; S.ride = null; S.dest = null; save(); tmp = {};
       stack = ['/']; go('/return-done/' + r.id, { replace: true });
